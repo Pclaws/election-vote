@@ -1,0 +1,51 @@
+{
+  "title": "Exemple d'élection",
+  "config": {
+    "positions": [
+      {
+        "id": "president",
+        "name": "Président",
+        "type": "candidates",
+        "win": "plurality",
+        "candidates": [
+          {
+            "id": "c1",
+            "name": "NGENZA LIONEL"
+          },
+          {
+            "id": "c2",
+            "name": "NZITA RABBY"
+          }
+        ]
+      },
+      {
+        "id": "financier",
+        "name": "Financier",
+        "type": "yesno",
+        "win": "plurality",
+        "candidates": [
+          {
+            "id": "c1",
+            "name": "Hertone LUZOLO"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "countBlank": false,
+      "quorum": 60,
+      "quorumFallback": 40,
+      "extendHours": 48
+    }
+  },
+  "voters": [
+    {
+      "name": "NOM Prénom 1",
+      "phone": "243810000001"
+    },
+    {
+      "name": "NOM Prénom 2",
+      "phone": "243810000002"
+    }
+  ]
+}
