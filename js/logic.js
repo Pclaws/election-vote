@@ -41,7 +41,7 @@
       }
     } catch (e) { /* not JSON: fall through to lines */ }
     return txt.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
-      l = l.replace(/^\s*\d+\s*[.)\-:]\s+/, '');
+      l = l.replace(/^\s*\d+\s*[.)\-:]?\s+(?=\D)/, '');
       var phone = '';
       var m = l.match(/^(.*?)[;\t,]\s*(\+?[\d\s().-]{8,})$/);
       if (m) { l = m[1].trim(); phone = m[2].replace(/[^\d+]/g, ''); }

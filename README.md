@@ -9,7 +9,7 @@ Petite application de vote à distance (FR/EN) : page statique + Supabase. / Sma
 4. Netlify : *Add new site → Import from GitHub* → ce dépôt. Build command : vide. Publish directory : `.` (racine). Deploy.
 
 ## Utiliser
-- `/#admin` : clé d'installation → créer une élection (importer un JSON : voir `examples/election.example.json`), deux clés admin (A et B).
+- `/#admin` : clé d'installation → créer une élection (importer un JSON, Word (.docx), PDF ou TXT : voir `examples/election.example.json`), deux clés admin (A et B).
 - Onglets : Configuration → Électeurs → Codes et messages (WhatsApp / QR) → Aperçu (ouvrir le vote) → Résultats.
 - Actions sensibles (nouveau code, prolonger, clore, résultats, publier) : les clés A **et** B.
 - Égalité → second tour (« Réutiliser ») ; Oui/Non à égalité → à refaire.

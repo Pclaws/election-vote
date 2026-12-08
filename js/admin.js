@@ -62,7 +62,7 @@
     var title = h('input', { placeholder: t('election_title_ph') });
     var ka = h('input', { value: randKey(), autocomplete: 'off' });
     var kb = h('input', { value: randKey(), autocomplete: 'off' });
-    var file = h('input', { type: 'file', accept: '.json,.txt,.csv,application/json,text/plain' });
+    var file = h('input', { type: 'file', accept: '.json,.txt,.csv,.docx,.pdf' });
     var err = h('p', { class: 'error', role: 'alert' });
     var btn = h('button', { class: 'btn primary', onclick: go }, t('create'));
     mount(card(h('h1', null, t('new_election')), field(t('election_title'), title),
@@ -76,7 +76,7 @@
       var cfg = Logic.defaultConfig(), voters = [], tt = title.value.trim();
       if (file.files[0]) {
         try {
-          var txt = await readFileText(file.files[0]), j = null;
+          var txt = await readAnyFile(file.files[0]), j = null;
           try { j = JSON.parse(txt); } catch (e) { /* plain list */ }
           if (j && !Array.isArray(j) && typeof j === 'object') {
             if (j.config) cfg = j.config;
@@ -365,7 +365,7 @@
     }
     draw();
     var paste = h('textarea', { rows: 5, placeholder: t('paste_ph') });
-    var file = h('input', { type: 'file', accept: '.json,.txt,.csv' });
+    var file = h('input', { type: 'file', accept: '.json,.txt,.csv,.docx,.pdf' });
     var err = h('p', { class: 'error', role: 'alert' });
     async function save() {
       err.textContent = '';
@@ -388,7 +388,7 @@
         field(t('or_file'), file),
         h('button', { class: 'btn', onclick: async function () {
           if (!file.files[0]) return;
-          try { var add = Logic.parseVoters(await readFileText(file.files[0])); rows.push.apply(rows, add); draw(); toast(t('added_n', { n: add.length })); } catch (e2) { toast(t('err_file'), 'err'); }
+          try { var add = Logic.parseVoters(await readAnyFile(file.files[0])); rows.push.apply(rows, add); draw(); toast(t('added_n', { n: add.length })); } catch (e2) { toast(t('err_file'), 'err'); }
         } }, t('add_from_file'))),
       h('div', { class: 'sticky' }, err, h('button', { class: 'btn primary big', onclick: save }, t('save_voters')))
     ];

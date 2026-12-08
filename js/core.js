@@ -140,6 +140,49 @@
     });
   };
 
+
+  // Reads a voter/template file: .json .txt .csv (text), .docx (Word) or .pdf. Heavy parsers load only when needed.
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      var el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = function () { rej(new Error('load')); };
+      document.head.append(el);
+    });
+  }
+  function readBuffer(file) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { rej(new Error('read')); };
+      fr.readAsArrayBuffer(file);
+    });
+  }
+  window.readAnyFile = async function (file) {
+    var name = (file.name || '').toLowerCase();
+    if (/\.docx$/.test(name)) {
+      if (!window.mammoth) await loadScript('js/vendor/mammoth.browser.min.js');
+      var r = await window.mammoth.extractRawText({ arrayBuffer: await readBuffer(file) });
+      return r.value;
+    }
+    if (/\.pdf$/.test(name)) {
+      if (!window.pdfjsLib) await loadScript('js/vendor/pdf.min.js');
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'js/vendor/pdf.worker.min.js';
+      var pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await readBuffer(file)) }).promise, out = [];
+      for (var i = 1; i <= pdf.numPages; i++) {
+        var items = (await (await pdf.getPage(i)).getTextContent()).items, rows = [];
+        items.forEach(function (it) {
+          if (!it.str || !it.str.trim()) return;
+          var y = Math.round(it.transform[5]), row = rows.filter(function (r) { return Math.abs(r.y - y) <= 3; })[0];
+          if (!row) { row = { y: y, parts: [] }; rows.push(row); }
+          row.parts.push({ x: it.transform[4], s: it.str });
+        });
+        rows.sort(function (a, b) { return b.y - a.y; }).forEach(function (r) {
+          out.push(r.parts.sort(function (a, b) { return a.x - b.x; }).map(function (q) { return q.s.trim(); }).join(' '));
+        });
+      }
+      return out.join('\n');
+    }
+    if (/\.doc$/.test(name)) throw new Error('doc');
+    return window.readFileText(file);
+  };
+
   window.fmtDate = function (iso) {
     if (!iso) return '-';
     try { return new Date(iso).toLocaleString(getLang() === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }); }

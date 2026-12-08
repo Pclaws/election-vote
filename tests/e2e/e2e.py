@@ -70,6 +70,13 @@ try:
         assert admin.locator('tbody tr').count() == 4
         admin.click('button:has-text("Enregistrer la liste")'); admin.wait_for_selector('text=Enregistré'); step('bulk add + save voters')
 
+        for f in ('/tmp/list.docx', '/tmp/list.pdf'):
+            n0 = admin.locator('tbody tr').count()
+            admin.set_input_files('input[type=file]', f); admin.click('button:has-text("Ajouter depuis le fichier")')
+            admin.wait_for_function('n => document.querySelectorAll("tbody tr").length >= n + 100', arg=n0, timeout=20000)
+            added = admin.locator('tbody tr').count() - n0; print('     ', f, '->', added, 'voters'); assert added == 118
+            step('import ' + f.split('.')[-1] + ' gives 118 voters')
+        admin.click('button.tab:has-text("Aperçu")'); admin.click('button.tab:has-text("Électeurs")'); admin.wait_for_function('document.querySelectorAll("tbody tr").length == 4')
         admin.click('button.tab:has-text("Codes et messages")')
         admin.click('button:has-text("Générer les codes manquants (4)")'); admin.wait_for_selector('text=4 code(s) généré(s)')
         admin.wait_for_selector('a.wa'); step('codes generated, WhatsApp links shown')
