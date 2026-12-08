@@ -12,7 +12,7 @@
     if (e.opens_at && Date.now() < Date.parse(e.opens_at)) return 'scheduled';
     return 'open';
   }
-  function slot(e, k) { return k === e.ka ? 'A' : (k === e.kb ? 'B' : null); }
+  function slot(e, k) { if (k === e.ka) return 'A'; if (k === e.kb) return 'B'; var i = (e.extra || []).indexOf(k); return i >= 0 ? 'CDE'[i] : null; }
   function a1(db, a) { var e = db.e[a.p_id]; if (!e) return 'not_found'; return slot(e, a.p_key) || 'bad_key'; }
   function a2(db, a) { var e = db.e[a.p_id]; if (!e) return 'not_found'; var s1 = slot(e, a.k1), s2 = slot(e, a.k2); if (!s1 || !s2) return 'bad_key'; return s1 === s2 ? 'same_admin' : 'ok'; }
   function log(db, id, actor, action, detail) { db.log.push({ id: id, at: new Date().toISOString(), actor: actor, action: action, detail: detail || null }); }
@@ -37,12 +37,12 @@
       if (a.p_setup !== 'ELEC-TEST') return { error: 'bad_setup_key' };
       if (!a.p_title) return { error: 'title' };
       if ((a.p_key_a || '').length < 8 || (a.p_key_b || '').length < 8 || a.p_key_a === a.p_key_b) return { error: 'bad_keys' };
-      var id = uid(); db.e[id] = { title: a.p_title, config: a.p_config, status: 'draft', ka: a.p_key_a, kb: a.p_key_b, extended: false, released: false, created: new Date().toISOString() };
+      var id = uid(); db.e[id] = { title: a.p_title, config: a.p_config, status: 'draft', ka: a.p_key_a, kb: a.p_key_b, extra: a.p_extra || [], extended: false, released: false, created: new Date().toISOString() };
       (a.p_voters || []).forEach(function (x, i) { db.v.push({ id: uid(), eid: id, num: i + 1, name: x.name, phone: x.phone || '', active: true, voted: false, locked: false, sent: false }); });
       log(db, id, 'setup', 'create'); return { ok: true, id: id };
     },
     admin_get: function (db, a) {
-      var s = a1(db, a); if (s !== 'A' && s !== 'B') return { error: s };
+      var s = a1(db, a); if ('ABCDE'.indexOf(s) < 0 || s.length > 1) return { error: s };
       var e = db.e[a.p_id];
       return {
         ok: true, slot: s,
@@ -51,22 +51,22 @@
         audit: db.log.filter(function (l) { return l.id === a.p_id; }).reverse()
       };
     },
-    admin_save_config: function (db, a) { var s = a1(db, a); if (s !== 'A' && s !== 'B') return { error: s }; var e = db.e[a.p_id]; if (e.status !== 'draft') return { error: 'not_draft' }; e.title = a.p_title; e.config = a.p_config; return { ok: true }; },
+    admin_save_config: function (db, a) { var s = a1(db, a); if ('ABCDE'.indexOf(s) < 0 || s.length > 1) return { error: s }; var e = db.e[a.p_id]; if (e.status !== 'draft') return { error: 'not_draft' }; e.title = a.p_title; e.config = a.p_config; return { ok: true }; },
     admin_set_voters: function (db, a) {
-      var s = a1(db, a); if (s !== 'A' && s !== 'B') return { error: s };
+      var s = a1(db, a); if ('ABCDE'.indexOf(s) < 0 || s.length > 1) return { error: s };
       db.v = db.v.filter(function (v) { return v.eid !== a.p_id; });
       a.p_voters.forEach(function (x, i) { db.v.push({ id: uid(), eid: a.p_id, num: i + 1, name: x.name, phone: x.phone || '', active: true, voted: false, locked: false, sent: false }); });
       return { ok: true, count: a.p_voters.length };
     },
-    admin_update_phone: function (db, a) { var s = a1(db, a); if (s !== 'A' && s !== 'B') return { error: s }; vs(db, a.p_id).forEach(function (v) { if (v.id === a.p_voter_id) v.phone = a.p_phone; }); return { ok: true }; },
+    admin_update_phone: function (db, a) { var s = a1(db, a); if ('ABCDE'.indexOf(s) < 0 || s.length > 1) return { error: s }; vs(db, a.p_id).forEach(function (v) { if (v.id === a.p_voter_id) v.phone = a.p_phone; }); return { ok: true }; },
     admin_set_codes: function (db, a) {
-      var s = a1(db, a); if (s !== 'A' && s !== 'B') return { error: s }; var n = 0, e = db.e[a.p_id];
+      var s = a1(db, a); if ('ABCDE'.indexOf(s) < 0 || s.length > 1) return { error: s }; var n = 0, e = db.e[a.p_id];
       a.p_codes.forEach(function (c) { vs(db, a.p_id).forEach(function (v) { if (v.id === c.id && v.active && !v.voted && (e.status === 'draft' || !v.token)) { v.token = c.token; v.pin = c.pin; v.fails = 0; v.locked = false; v.sent = false; n++; } }); });
       return { ok: true, count: n };
     },
-    admin_mark_sent: function (db, a) { var s = a1(db, a); if (s !== 'A' && s !== 'B') return { error: s }; vs(db, a.p_id).forEach(function (v) { if (a.p_ids.indexOf(v.id) >= 0) v.sent = a.p_sent; }); return { ok: true }; },
+    admin_mark_sent: function (db, a) { var s = a1(db, a); if ('ABCDE'.indexOf(s) < 0 || s.length > 1) return { error: s }; vs(db, a.p_id).forEach(function (v) { if (a.p_ids.indexOf(v.id) >= 0) v.sent = a.p_sent; }); return { ok: true }; },
     admin_open: function (db, a) {
-      var s = a1(db, a); if (s !== 'A' && s !== 'B') return { error: s }; var e = db.e[a.p_id];
+      var s = a1(db, a); if ('ABCDE'.indexOf(s) < 0 || s.length > 1) return { error: s }; var e = db.e[a.p_id];
       if (e.status !== 'draft') return { error: 'not_draft' };
       if (vs(db, a.p_id).some(function (v) { return v.active && !v.token; })) return { error: 'missing_codes' };
       if (!a.p_closes || Date.parse(a.p_closes) <= Date.now()) return { error: 'bad_dates' };
@@ -103,7 +103,7 @@
     admin_reset_keys: function (db, a) {
       if (a.p_setup !== 'ELEC-TEST') return { error: 'bad_setup_key' }; var e = db.e[a.p_id]; if (!e) return { error: 'not_found' };
       if ((a.p_key_a || '').length < 8 || (a.p_key_b || '').length < 8 || a.p_key_a === a.p_key_b) return { error: 'bad_keys' };
-      e.ka = a.p_key_a; e.kb = a.p_key_b; return { ok: true };
+      e.ka = a.p_key_a; e.kb = a.p_key_b; e.extra = a.p_extra || []; return { ok: true };
     },
     admin_change_setup_key: function () { return { ok: true }; },
     public_results: function (db, a) {

@@ -60,14 +60,15 @@
     var v = await askModal({
       title: t('reset_keys_title'), intro: t('reset_keys_intro'), fields: [
         { name: 's', label: t('setup_key'), type: 'password' },
-        { name: 'a', label: t('key_a'), type: 'text', value: randKey() },
-        { name: 'b', label: t('key_b'), type: 'text', value: randKey() }]
+        { name: 'n', label: t('admins_count'), type: 'number', value: '2', hint: t('admins_count_hint') }]
     });
     if (!v) return;
-    var r = await safe(function () { return rpc('admin_reset_keys', { p_setup: v.s.trim(), p_id: S.id, p_key_a: v.a.trim(), p_key_b: v.b.trim() }); });
+    var n = Math.min(5, Math.max(2, parseInt(v.n, 10) || 2));
+    var keys = []; for (var i = 0; i < n; i++) keys.push(randKey());
+    var r = await safe(function () { return rpc('admin_reset_keys', { p_setup: v.s.trim(), p_id: S.id, p_key_a: keys[0], p_key_b: keys[1], p_extra: keys.slice(2) }); });
     if (!r) return;
     if (r.error) return toast(errText(r.error, r), 'err');
-    await askModal({ title: t('keys_reset_done'), intro: t('keys_reset_note', { a: v.a.trim(), b: v.b.trim() }), fields: [], ok: 'OK' });
+    await askModal({ title: t('keys_reset_done'), intro: t('keys_reset_note') + '  ' + keys.map(function (k, i) { return 'ABCDE'[i] + ' = ' + k; }).join(' · '), fields: [], ok: 'OK' });
   }
 
   async function changeSetupKey() {
@@ -85,14 +86,18 @@
 
   function createScreen() {
     var title = h('input', { placeholder: t('election_title_ph') });
-    var ka = h('input', { value: randKey(), autocomplete: 'off' });
-    var kb = h('input', { value: randKey(), autocomplete: 'off' });
+    var keyIn = [0, 1, 2, 3, 4].map(function () { return h('input', { value: randKey(), autocomplete: 'off' }); });
+    var keyFields = keyIn.map(function (inp, i) { return field(t('key_n', { l: 'ABCDE'[i] }), inp); });
+    var nSel = h('select', { onchange: function () { showKeys(+nSel.value); } },
+      [2, 3, 4, 5].map(function (n) { return h('option', { value: n }, String(n)); }));
+    function showKeys(n) { keyFields.forEach(function (f, i) { f.style.display = i < n ? '' : 'none'; }); }
+    showKeys(2);
     var file = h('input', { type: 'file', accept: '.json,.txt,.csv,.docx,.pdf' });
     var err = h('p', { class: 'error', role: 'alert' });
     var btn = h('button', { class: 'btn primary', onclick: go }, t('create'));
     mount(card(h('h1', null, t('new_election')), field(t('election_title'), title),
       h('h3', null, t('admin_keys')), h('p', { class: 'muted' }, t('admin_keys_intro')),
-      field(t('key_a'), ka), field(t('key_b'), kb),
+      field(t('admins_count'), nSel, t('admins_count_hint')), keyFields,
       field(t('template_file'), file, t('template_hint')), err,
       h('div', { class: 'row end' }, h('button', { class: 'btn', onclick: adminHome }, t('back')), btn)));
 
@@ -112,26 +117,27 @@
       }
       if (!tt) { err.textContent = errText('title'); return; }
       btn.disabled = true;
-      var a = ka.value.trim(), b = kb.value.trim();
+      var keys = keyIn.slice(0, +nSel.value).map(function (x) { return x.value.trim(); });
+      var a = keys[0];
       var r = await safe(function () {
-        return rpc('admin_create', { p_setup: S.setupKey, p_title: tt, p_config: cfg, p_voters: voters, p_key_a: a, p_key_b: b });
+        return rpc('admin_create', { p_setup: S.setupKey, p_title: tt, p_config: cfg, p_voters: voters, p_key_a: keys[0], p_key_b: keys[1], p_extra: keys.slice(2) });
       }, err);
       btn.disabled = false;
       if (!r) return;
       if (r.error) { err.textContent = errText(r.error, r); return; }
       S.id = r.id; S.key = a; S.codes = {}; S.results = null; S.tab = 'overview';
-      createdScreen(r.id, a, b, tt);
+      createdScreen(r.id, keys, tt);
     }
   }
 
-  function createdScreen(id, a, b, title) {
+  function createdScreen(id, keys, title) {
     var adminLink = siteBase() + '#admin=' + id;
     mount(card(h('h1', null, t('created_title')), h('p', null, title),
       h('p', { class: 'warn' }, t('created_warn')),
-      h('div', { class: 'keybox' }, h('div', null, h('small', null, t('key_a')), h('code', null, a)), h('div', null, h('small', null, t('key_b')), h('code', null, b))),
+      h('div', { class: 'keybox' }, keys.map(function (k, i) { return h('div', null, h('small', null, t('key_n', { l: 'ABCDE'[i] })), h('code', null, k)); })),
       h('p', { class: 'muted' }, t('created_link')), h('code', { class: 'block' }, adminLink),
       h('div', { class: 'row end' },
-        h('button', { class: 'btn', onclick: function () { copyText(t('key_a') + ': ' + a + '\n' + t('key_b') + ': ' + b + '\n' + adminLink); } }, t('copy_all')),
+        h('button', { class: 'btn', onclick: function () { copyText(keys.map(function (k, i) { return t('key_n', { l: 'ABCDE'[i] }) + ': ' + k; }).join('\n') + '\n' + adminLink); } }, t('copy_all')),
         h('button', { class: 'btn primary', onclick: function () { location.hash = '#admin=' + id; } }, t('continue')))));
   }
 

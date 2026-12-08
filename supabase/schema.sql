@@ -24,6 +24,7 @@ create table if not exists public.elections (
   results_released boolean not null default false,
   key_a_hash text not null,
   key_b_hash text not null,
+  extra_key_hashes text[] not null default '{}',   -- optional admins C, D, E (max 5 admins in total)
   adm_fail int not null default 0,
   adm_locked_until timestamptz,
   created_at timestamptz not null default now()
@@ -101,7 +102,8 @@ language sql stable as $$
     when k is null or k = '' then null
     when e.key_a_hash = extensions.crypt(k, e.key_a_hash) then 'A'
     when e.key_b_hash = extensions.crypt(k, e.key_b_hash) then 'B'
-    else null end $$;
+    else (select chr(66 + x.i::int) from unnest(e.extra_key_hashes) with ordinality as x(h, i)
+          where x.h = extensions.crypt(k, x.h) limit 1) end $$;
 
 create or replace function app_private.fail(p_id uuid) returns void
 language sql security definer set search_path = public as $$
@@ -219,22 +221,26 @@ begin
     from public.elections e), '[]'::jsonb));
 end $$;
 
-create or replace function public.admin_create(p_setup text, p_title text, p_config jsonb, p_voters jsonb, p_key_a text, p_key_b text)
+create or replace function public.admin_create(p_setup text, p_title text, p_config jsonb, p_voters jsonb, p_key_a text, p_key_b text, p_extra text[] default '{}')
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare new_id uuid; rec jsonb; i int := 0;
+declare new_id uuid; rec jsonb; i int := 0; allk text[]; extra_h text[];
 begin
   if not app_private.setup_ok(p_setup) then return jsonb_build_object('error','bad_setup_key'); end if;
   if coalesce(trim(p_title),'') = '' then return jsonb_build_object('error','title'); end if;
-  if length(coalesce(p_key_a,'')) < 8 or length(coalesce(p_key_b,'')) < 8 or p_key_a = p_key_b then
+  p_extra := coalesce(p_extra, '{}');
+  allk := array[coalesce(p_key_a,''), coalesce(p_key_b,'')] || p_extra;
+  if cardinality(p_extra) > 3 or (select count(*) from unnest(allk) k where length(k) < 8) > 0
+     or (select count(distinct k) from unnest(allk) k) <> cardinality(allk) then
     return jsonb_build_object('error','bad_keys');
   end if;
+  select coalesce(array_agg(extensions.crypt(k, extensions.gen_salt('bf'))), '{}') into extra_h from unnest(p_extra) k;
   if jsonb_typeof(p_voters) = 'array' and jsonb_array_length(p_voters) > 5000 then
     return jsonb_build_object('error','too_many_voters');
   end if;
-  insert into public.elections(title, config, key_a_hash, key_b_hash)
+  insert into public.elections(title, config, key_a_hash, key_b_hash, extra_key_hashes)
   values (trim(p_title), coalesce(p_config, '{}'::jsonb),
           extensions.crypt(p_key_a, extensions.gen_salt('bf')),
-          extensions.crypt(p_key_b, extensions.gen_salt('bf')))
+          extensions.crypt(p_key_b, extensions.gen_salt('bf')), extra_h)
   returning id into new_id;
   if jsonb_typeof(p_voters) = 'array' then
     for rec in select value from jsonb_array_elements(p_voters) loop
@@ -264,7 +270,7 @@ language plpgsql security definer set search_path = public as $$
 declare e public.elections; s text;
 begin
   s := app_private.auth1(p_id, p_key);
-  if s not in ('A','B') then return jsonb_build_object('error', s); end if;
+  if s not in ('A','B','C','D','E') then return jsonb_build_object('error', s); end if;
   select * into e from public.elections where id = p_id;
   return jsonb_build_object('ok', true, 'slot', s,
     'election', jsonb_build_object('id', e.id, 'title', e.title, 'config', e.config,
@@ -283,7 +289,7 @@ language plpgsql security definer set search_path = public as $$
 declare e public.elections; s text;
 begin
   s := app_private.auth1(p_id, p_key);
-  if s not in ('A','B') then return jsonb_build_object('error', s); end if;
+  if s not in ('A','B','C','D','E') then return jsonb_build_object('error', s); end if;
   select * into e from public.elections where id = p_id;
   if e.status <> 'draft' then return jsonb_build_object('error','not_draft'); end if;
   if coalesce(trim(p_title),'') = '' then return jsonb_build_object('error','title'); end if;
@@ -297,7 +303,7 @@ language plpgsql security definer set search_path = public as $$
 declare e public.elections; s text; rec jsonb; i int := 0;
 begin
   s := app_private.auth1(p_id, p_key);
-  if s not in ('A','B') then return jsonb_build_object('error', s); end if;
+  if s not in ('A','B','C','D','E') then return jsonb_build_object('error', s); end if;
   select * into e from public.elections where id = p_id;
   if e.status <> 'draft' then return jsonb_build_object('error','not_draft'); end if;
   if jsonb_typeof(p_voters) <> 'array' or jsonb_array_length(p_voters) > 5000 then
@@ -320,7 +326,7 @@ language plpgsql security definer set search_path = public as $$
 declare s text;
 begin
   s := app_private.auth1(p_id, p_key);
-  if s not in ('A','B') then return jsonb_build_object('error', s); end if;
+  if s not in ('A','B','C','D','E') then return jsonb_build_object('error', s); end if;
   update public.voters set phone = coalesce(trim(p_phone), '') where id = p_voter_id and election_id = p_id;
   return jsonb_build_object('ok', true);
 end $$;
@@ -331,7 +337,7 @@ language plpgsql security definer set search_path = public as $$
 declare e public.elections; s text; rec jsonb; v public.voters; n int := 0;
 begin
   s := app_private.auth1(p_id, p_key);
-  if s not in ('A','B') then return jsonb_build_object('error', s); end if;
+  if s not in ('A','B','C','D','E') then return jsonb_build_object('error', s); end if;
   select * into e from public.elections where id = p_id;
   if jsonb_typeof(p_codes) <> 'array' then return jsonb_build_object('error','bad_codes'); end if;
   for rec in select value from jsonb_array_elements(p_codes) loop
@@ -356,7 +362,7 @@ language plpgsql security definer set search_path = public as $$
 declare s text;
 begin
   s := app_private.auth1(p_id, p_key);
-  if s not in ('A','B') then return jsonb_build_object('error', s); end if;
+  if s not in ('A','B','C','D','E') then return jsonb_build_object('error', s); end if;
   update public.voters set sent = coalesce(p_sent, true) where election_id = p_id and id = any(p_ids);
   return jsonb_build_object('ok', true);
 end $$;
@@ -366,7 +372,7 @@ language plpgsql security definer set search_path = public as $$
 declare e public.elections; s text; err text;
 begin
   s := app_private.auth1(p_id, p_key);
-  if s not in ('A','B') then return jsonb_build_object('error', s); end if;
+  if s not in ('A','B','C','D','E') then return jsonb_build_object('error', s); end if;
   select * into e from public.elections where id = p_id;
   if e.status <> 'draft' then return jsonb_build_object('error','not_draft'); end if;
   err := app_private.cfg_error(e.config);
@@ -493,8 +499,8 @@ begin
   if a <> 'ok' then return jsonb_build_object('error', a); end if;
   if coalesce(trim(p_title),'') = '' then return jsonb_build_object('error','title'); end if;
   select * into e from public.elections where id = p_id;
-  insert into public.elections(title, config, key_a_hash, key_b_hash)
-  values (trim(p_title), coalesce(p_config, '{}'::jsonb), e.key_a_hash, e.key_b_hash)
+  insert into public.elections(title, config, key_a_hash, key_b_hash, extra_key_hashes)
+  values (trim(p_title), coalesce(p_config, '{}'::jsonb), e.key_a_hash, e.key_b_hash, e.extra_key_hashes)
   returning id into new_id;
   insert into public.voters(election_id, num, name, phone)
   select new_id, row_number() over (order by num), name, phone from public.voters where election_id = p_id and active;
@@ -594,20 +600,25 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-create or replace function public.admin_reset_keys(p_setup text, p_id uuid, p_key_a text, p_key_b text) returns jsonb
+create or replace function public.admin_reset_keys(p_setup text, p_id uuid, p_key_a text, p_key_b text, p_extra text[] default '{}') returns jsonb
 language plpgsql security definer set search_path = public as $$
+declare allk text[]; extra_h text[];
 begin
   if not app_private.setup_ok(p_setup) then return jsonb_build_object('error','bad_setup_key'); end if;
-  if length(coalesce(p_key_a,'')) < 8 or length(coalesce(p_key_b,'')) < 8 or p_key_a = p_key_b then
+  p_extra := coalesce(p_extra, '{}');
+  allk := array[coalesce(p_key_a,''), coalesce(p_key_b,'')] || p_extra;
+  if cardinality(p_extra) > 3 or (select count(*) from unnest(allk) k where length(k) < 8) > 0
+     or (select count(distinct k) from unnest(allk) k) <> cardinality(allk) then
     return jsonb_build_object('error','bad_keys');
   end if;
+  select coalesce(array_agg(extensions.crypt(k, extensions.gen_salt('bf'))), '{}') into extra_h from unnest(p_extra) k;
   update public.elections set
     key_a_hash = extensions.crypt(p_key_a, extensions.gen_salt('bf')),
     key_b_hash = extensions.crypt(p_key_b, extensions.gen_salt('bf')),
-    adm_fail = 0, adm_locked_until = null
+    extra_key_hashes = extra_h, adm_fail = 0, adm_locked_until = null
   where id = p_id;
   if not found then return jsonb_build_object('error','not_found'); end if;
-  perform app_private.log(p_id, 'setup', 'reset_keys', null);
+  perform app_private.log(p_id, 'setup', 'reset_keys', jsonb_build_object('admins', 2 + cardinality(p_extra)));
   return jsonb_build_object('ok', true);
 end $$;
 
