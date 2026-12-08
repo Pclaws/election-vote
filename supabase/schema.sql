@@ -581,6 +581,36 @@ begin
   return jsonb_build_object('ok', true, 'receipt', r);
 end $$;
 
+-- ---- Delete an election / reset forgotten admin keys (both need the setup key) ----
+create or replace function public.admin_delete(p_setup text, p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare e public.elections;
+begin
+  if not app_private.setup_ok(p_setup) then return jsonb_build_object('error','bad_setup_key'); end if;
+  select * into e from public.elections where id = p_id;
+  if not found then return jsonb_build_object('error','not_found'); end if;
+  if app_private.eff_status(e) = 'open' then return jsonb_build_object('error','delete_open'); end if;
+  delete from public.elections where id = p_id;   -- voters, ballots and journal go with it
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.admin_reset_keys(p_setup text, p_id uuid, p_key_a text, p_key_b text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not app_private.setup_ok(p_setup) then return jsonb_build_object('error','bad_setup_key'); end if;
+  if length(coalesce(p_key_a,'')) < 8 or length(coalesce(p_key_b,'')) < 8 or p_key_a = p_key_b then
+    return jsonb_build_object('error','bad_keys');
+  end if;
+  update public.elections set
+    key_a_hash = extensions.crypt(p_key_a, extensions.gen_salt('bf')),
+    key_b_hash = extensions.crypt(p_key_b, extensions.gen_salt('bf')),
+    adm_fail = 0, adm_locked_until = null
+  where id = p_id;
+  if not found then return jsonb_build_object('error','not_found'); end if;
+  perform app_private.log(p_id, 'setup', 'reset_keys', null);
+  return jsonb_build_object('ok', true);
+end $$;
+
 revoke all on all functions in schema app_private from public, anon, authenticated;
 
 -- hardening: fixed search_path on the pure helper functions

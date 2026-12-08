@@ -53,6 +53,9 @@
 
     admin_title: "Administration", admin_home_intro: "Entrez la clé d'installation pour voir ou créer des élections.",
     setup_key: "Clé d'installation", elections_title: "Élections", new_election: "Nouvelle élection", voters_word: "électeurs",
+    delete: "Supprimer", delete_title: "Supprimer cette élection ?", delete_body: "« {title} » sera supprimée définitivement avec ses électeurs, ses bulletins et son journal. Exportez d'abord les résultats si besoin.", deleted: "Élection supprimée",
+    err_delete_open: "Impossible de supprimer pendant que le vote est ouvert : clôturez-le d'abord.",
+    forgot_keys: "Clés oubliées ?", reset_keys_title: "Nouvelles clés administrateur", reset_keys_intro: "La clé d'installation permet de définir deux nouvelles clés A et B pour cette élection. Les anciennes ne fonctionneront plus.", keys_reset_done: "Clés remplacées", keys_reset_note: "Notez-les maintenant : A = {a} · B = {b}",
     no_elections: "Aucune élection pour l'instant.", change_setup_key: "Changer la clé d'installation", setup_key_old: "Ancienne clé",
     setup_key_new: "Nouvelle clé", setup_key_new_hint: "12 caractères minimum. Notez-la en lieu sûr.",
     election_title: "Titre de l'élection", election_title_ph: "Ex. Élection du comité 2026",
@@ -182,6 +185,9 @@
 
     admin_title: "Administration", admin_home_intro: "Enter the setup key to see or create elections.",
     setup_key: "Setup key", elections_title: "Elections", new_election: "New election", voters_word: "voters",
+    delete: "Delete", delete_title: "Delete this election?", delete_body: "\u201c{title}\u201d will be permanently deleted with its voters, ballots and journal. Export the results first if needed.", deleted: "Election deleted",
+    err_delete_open: "Cannot delete while voting is open: close it first.",
+    forgot_keys: "Forgot your keys?", reset_keys_title: "New admin keys", reset_keys_intro: "The setup key lets you set two new keys A and B for this election. The old ones stop working.", keys_reset_done: "Keys replaced", keys_reset_note: "Write them down now: A = {a} · B = {b}",
     no_elections: "No elections yet.", change_setup_key: "Change the setup key", setup_key_old: "Old key",
     setup_key_new: "New key", setup_key_new_hint: "12 characters minimum. Store it somewhere safe.",
     election_title: "Election title", election_title_ph: "E.g. Committee election 2026",

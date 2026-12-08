@@ -40,9 +40,34 @@
       list.length ? list.map(function (e) {
         return h('div', { class: 'li' },
           h('div', null, h('b', null, e.title), h('small', null, e.voters + ' ' + t('voters_word') + ' · ' + fmtDate(e.created_at))),
-          badge(e.status), h('a', { class: 'btn', href: '#admin=' + e.id }, t('open')));
+          badge(e.status), h('a', { class: 'btn', href: '#admin=' + e.id }, t('open')),
+          h('button', { class: 'btn small danger', 'aria-label': t('delete'), onclick: function () { deleteElection(e, list); } }, t('delete')));
       }) : h('p', { class: 'muted' }, t('no_elections')),
       h('hr'), h('button', { class: 'btn', onclick: changeSetupKey }, t('change_setup_key'))));
+  }
+
+  async function deleteElection(e, list) {
+    if (!(await confirmModal(t('delete_title'), t('delete_body', { title: e.title }), true))) return;
+    var r = await safe(function () { return rpc('admin_delete', { p_setup: S.setupKey, p_id: e.id }); });
+    if (!r) return;
+    if (r.error) return toast(errText(r.error, r), 'err');
+    toast(t('deleted'));
+    listScreen(list.filter(function (x) { return x.id !== e.id; }));
+  }
+
+  // Forgotten admin keys: the setup key can set two new ones for this election.
+  async function resetKeys() {
+    var v = await askModal({
+      title: t('reset_keys_title'), intro: t('reset_keys_intro'), fields: [
+        { name: 's', label: t('setup_key'), type: 'password' },
+        { name: 'a', label: t('key_a'), type: 'text', value: randKey() },
+        { name: 'b', label: t('key_b'), type: 'text', value: randKey() }]
+    });
+    if (!v) return;
+    var r = await safe(function () { return rpc('admin_reset_keys', { p_setup: v.s.trim(), p_id: S.id, p_key_a: v.a.trim(), p_key_b: v.b.trim() }); });
+    if (!r) return;
+    if (r.error) return toast(errText(r.error, r), 'err');
+    await askModal({ title: t('keys_reset_done'), intro: t('keys_reset_note', { a: v.a.trim(), b: v.b.trim() }), fields: [], ok: 'OK' });
   }
 
   async function changeSetupKey() {
@@ -124,7 +149,8 @@
     var btn = h('button', { class: 'btn primary', onclick: go }, t('enter'));
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
     mount(card(h('a', { href: '#admin', class: 'link' }, '← ' + t('all_elections')), h('h1', null, t('admin_login_title')),
-      h('p', null, t('admin_login_intro')), field(t('admin_key'), inp), err, btn));
+      h('p', null, t('admin_login_intro')), field(t('admin_key'), inp), err, btn,
+      h('hr'), h('button', { class: 'btn small', onclick: resetKeys }, t('forgot_keys'))));
     setTimeout(function () { inp.focus(); }, 50);
     async function go() {
       var k = inp.value.trim(); if (!k) return;

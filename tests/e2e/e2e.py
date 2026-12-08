@@ -142,6 +142,15 @@ try:
         # english toggle
         pubp.click('#lang'); pubp.wait_for_selector('text=Check your receipt'); step('language toggle to English works')
         admin.goto(BASE + '#admin'); admin.wait_for_selector('#app h1, #app h2'); step('admin screen renders in English')
+        # forgotten keys: reset with the setup key, then log in with the new key, then delete the (closed) election
+        admin.goto(BASE + '#admin'); admin.reload(); admin.fill('input[type=password]', 'ELEC-TEST'); admin.click('button:has-text("Enter")')
+        admin.wait_for_selector('.li'); admin.click('.li a.btn')
+        admin.click('text=Forgot your keys?'); admin.wait_for_selector('.modal')
+        mi = admin.locator('.modal input'); mi.nth(0).fill('ELEC-TEST'); newa = mi.nth(1).input_value()
+        admin.click('.modal button.primary'); admin.wait_for_selector('text=Keys replaced'); admin.click('.modal button.primary'); step('keys reset with the setup key')
+        admin.fill('input[type=password]', newa); admin.click('button:has-text("Enter")'); admin.wait_for_selector('text=Overview'); step('login with the new key works')
+        admin.goto(BASE + '#admin'); admin.wait_for_selector('.li button.danger'); admin.click('.li button.danger')
+        admin.click('.modal button.danger'); admin.wait_for_selector('text=No elections yet'); step('election deleted from the list')
         browser.close()
 finally:
     srv.terminate()

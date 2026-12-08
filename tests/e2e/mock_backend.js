@@ -95,6 +95,16 @@
       vs(db, a.p_id).filter(function (v) { return v.active; }).forEach(function (v, i) { db.v.push({ id: uid(), eid: id, num: i + 1, name: v.name, phone: v.phone, active: true, voted: false, locked: false, sent: false }); });
       return { ok: true, id: id };
     },
+    admin_delete: function (db, a) {
+      if (a.p_setup !== 'ELEC-TEST') return { error: 'bad_setup_key' }; var e = db.e[a.p_id]; if (!e) return { error: 'not_found' };
+      if (eff(e) === 'open') return { error: 'delete_open' };
+      delete db.e[a.p_id]; db.v = db.v.filter(function (v) { return v.eid !== a.p_id; }); db.b = db.b.filter(function (b) { return b.eid !== a.p_id; }); return { ok: true };
+    },
+    admin_reset_keys: function (db, a) {
+      if (a.p_setup !== 'ELEC-TEST') return { error: 'bad_setup_key' }; var e = db.e[a.p_id]; if (!e) return { error: 'not_found' };
+      if ((a.p_key_a || '').length < 8 || (a.p_key_b || '').length < 8 || a.p_key_a === a.p_key_b) return { error: 'bad_keys' };
+      e.ka = a.p_key_a; e.kb = a.p_key_b; return { ok: true };
+    },
     admin_change_setup_key: function () { return { ok: true }; },
     public_results: function (db, a) {
       var e = db.e[a.p_id]; if (!e) return { error: 'not_found' };
